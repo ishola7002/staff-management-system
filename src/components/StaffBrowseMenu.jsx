@@ -66,7 +66,7 @@ function StaffBrowseMenu() {
         onClick={() => setOpen((prev) => !prev)}
         className="hover:text-funato-brown-light text-sm font-medium"
       >
-        Units
+        Staff
       </button>
 
       {open && (

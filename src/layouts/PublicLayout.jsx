@@ -14,8 +14,7 @@ function PublicLayout() {
           <div className="flex items-center gap-6 text-sm font-medium">
             <Link to="/" className="hover:text-funato-brown-light">Home</Link>
             <StaffBrowseMenu />
-            <Link to="/staff/login" className="hover:text-funato-brown-light">Staff Login</Link>
-            <Link to="/admin/login" className="hover:text-funato-brown-light">Admin</Link>
+            <Link to="/staff/login" className="hover:text-funato-brown-light">Login</Link>
           </div>
         </nav>
       </header>
@@ -24,8 +23,15 @@ function PublicLayout() {
         <Outlet />
       </main>
 
-      <footer className="bg-funato-brown-dark text-funato-cream text-sm text-center py-5">
-        © {new Date().getFullYear()} Federal University of Agriculture and Technology, Okeho (FUNATO)
+      <footer className="bg-funato-brown-dark text-funato-cream text-sm text-center py-5 px-6">
+        <p>
+          © {new Date().getFullYear()} Federal University of Agriculture and Technology, Okeho (FUNATO)
+        </p>
+        <p className="mt-2">
+          <Link to="/admin/login" className="text-xs text-funato-brown-light hover:text-funato-cream underline">
+            Admin
+          </Link>
+        </p>
       </footer>
     </div>
   )
