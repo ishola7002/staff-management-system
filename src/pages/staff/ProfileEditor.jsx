@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabaseClient.js'
 import { useColleges } from '../../hooks/useColleges.js'
 import { useProfileStatus } from '../../hooks/useProfileStatus.js'
@@ -34,14 +34,12 @@ function ProfileEditor() {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState(null)
   const [success, setSuccess] = useState(false)
+  const [publishedId, setPublishedId] = useState(null)
 
-  // Pre-fill staff type, college, unit and designation from the MOST RECENT
-  // version (pending, approved, whatever it is) rather than from staff_profiles,
-  // since staff_profiles now only holds the last APPROVED structure.
-  // This lets someone re-open a pending edit and see what they actually submitted.
+  // Pre-fill staff type, college, unit and designation from the latest version
   useEffect(() => {
     if (latestVersion) {
-      setStaffType(latestVersion.staff_type || 'teaching')
+      setStaffType(latestVersion.staff_type || profile?.staff_type || 'teaching')
       setCollegeId(latestVersion.college_id || '')
       setUnitId(latestVersion.unit_id || '')
       setDesignationId(latestVersion.designation_id || '')
@@ -69,7 +67,11 @@ function ProfileEditor() {
 
   useEffect(() => {
     async function loadOptions() {
-      const { data: unitData } = await supabase.from('units').select('*').order('name')
+      const { data: unitData } = await supabase
+        .from('units')
+        .select('*')
+        .order('sort_order')
+        .order('name')
       setUnits(unitData || [])
 
       const { data: desigData } = await supabase
@@ -115,25 +117,24 @@ function ProfileEditor() {
       return
     }
 
-    // Get email from auth user (registered at signup)
     const userEmail = user.email
 
-    // Only the very first submission writes straight to staff_profiles, so a
-    // brand new person has somewhere to attach to. From then on, staff_profiles
-    // is only ever changed at the moment the admin approves — see ReviewQueue.
+    const structure = {
+      staff_type: staffType,
+      college_id: staffType === 'teaching' ? collegeId : null,
+      department_id: staffType === 'teaching' ? departmentId : null,
+      unit_id: staffType === 'non_teaching' ? unitId : null,
+      designation_id: designationId,
+    }
+
+    // 1. Create or update the staff_profiles row. With no admin approval,
+    //    this is the live structure, so it is updated on every save.
     let staffProfileId = profile?.id
 
     if (!staffProfileId) {
       const { data: newProfile, error: profileError } = await supabase
         .from('staff_profiles')
-        .insert({
-          auth_user_id: user.id,
-          staff_type: staffType,
-          college_id: staffType === 'teaching' ? collegeId : null,
-          department_id: staffType === 'teaching' ? departmentId : null,
-          unit_id: staffType === 'non_teaching' ? unitId : null,
-          designation_id: designationId,
-        })
+        .insert({ auth_user_id: user.id, ...structure })
         .select()
         .single()
 
@@ -143,8 +144,20 @@ function ProfileEditor() {
         return
       }
       staffProfileId = newProfile.id
+    } else {
+      const { error: updateError } = await supabase
+        .from('staff_profiles')
+        .update(structure)
+        .eq('id', staffProfileId)
+
+      if (updateError) {
+        setError(updateError.message)
+        setSubmitting(false)
+        return
+      }
     }
 
+    // 2. Photo
     let photoUrl = latestVersion?.photo_url || null
     if (photoFile) {
       const filePath = `${user.id}/photo-${Date.now()}.${photoFile.name.split('.').pop()}`
@@ -161,6 +174,7 @@ function ProfileEditor() {
       photoUrl = urlData.publicUrl
     }
 
+    // 3. CV
     let cvStoragePath = latestVersion?.cv_storage_path || null
     if (cvFile) {
       const cvPath = `${user.id}/cv-${Date.now()}.${cvFile.name.split('.').pop()}`
@@ -181,13 +195,11 @@ function ProfileEditor() {
       .filter(Boolean)
       .join(' ')
 
+    // 4. Save the version as APPROVED, so it goes live straight away
+    const now = new Date().toISOString()
     const { error: versionError } = await supabase.from('profile_versions').insert({
       staff_profile_id: staffProfileId,
-      staff_type: staffType,
-      college_id: staffType === 'teaching' ? collegeId : null,
-      department_id: staffType === 'teaching' ? departmentId : null,
-      unit_id: staffType === 'non_teaching' ? unitId : null,
-      designation_id: designationId,
+      ...structure,
       full_name: fullName,
       email: userEmail,
       phone,
@@ -201,8 +213,9 @@ function ProfileEditor() {
       orcid_url: orcidUrl || null,
       linkedin_url: linkedinUrl || null,
       researchgate_url: researchgateUrl || null,
-      status: 'pending',
-      submitted_at: new Date().toISOString(),
+      status: 'approved',
+      submitted_at: now,
+      reviewed_at: now,
     })
 
     if (versionError) {
@@ -211,6 +224,7 @@ function ProfileEditor() {
       return
     }
 
+    setPublishedId(staffProfileId)
     setSuccess(true)
     setSubmitting(false)
   }
@@ -220,16 +234,24 @@ function ProfileEditor() {
   if (success) {
     return (
       <div className="max-w-xl mx-auto text-center">
-        <h1 className="text-funato-brown text-2xl font-bold mb-3">Submitted for review</h1>
+        <h1 className="text-funato-brown text-2xl font-bold mb-3">Profile published</h1>
         <p className="text-funato-brown-dark">
-          Your profile has been sent to the admin for approval. You'll be able to check its status from your dashboard.
+          Your profile is now live on the FUNATO Staff Directory.
         </p>
-        <button
-          onClick={() => navigate('/staff/dashboard')}
-          className="mt-5 bg-funato-brown text-funato-cream font-medium py-2 px-4 rounded-md hover:bg-funato-brown-dark transition"
-        >
-          Back to Dashboard
-        </button>
+        <div className="flex flex-col sm:flex-row gap-3 justify-center mt-5">
+          <Link
+            to={`/staff/${publishedId}`}
+            className="bg-funato-brown text-funato-cream font-medium py-2 px-4 rounded-md hover:bg-funato-brown-dark transition"
+          >
+            View my public profile
+          </Link>
+          <button
+            onClick={() => navigate('/staff/dashboard')}
+            className="bg-white border border-funato-brown-light text-funato-brown-dark font-medium py-2 px-4 rounded-md hover:border-funato-brown transition"
+          >
+            Back to Dashboard
+          </button>
+        </div>
       </div>
     )
   }
@@ -241,7 +263,10 @@ function ProfileEditor() {
   return (
     <div className="max-w-xl mx-auto">
       <h1 className="text-funato-brown text-2xl font-bold mb-1">Edit Your Profile</h1>
-      {displayName && <p className="text-funato-brown-dark mb-6">{displayName}</p>}
+      {displayName && <p className="text-funato-brown-dark">{displayName}</p>}
+      <p className="text-sm text-funato-brown-light mb-6">
+        Changes go live on the public site as soon as you save.
+      </p>
 
       <div className="flex gap-3 mb-6">
         <button
@@ -437,7 +462,7 @@ function ProfileEditor() {
           disabled={submitting}
           className="w-full bg-funato-brown text-funato-cream font-medium py-2 rounded-md hover:bg-funato-brown-dark transition disabled:opacity-50"
         >
-          {submitting ? 'Submitting…' : 'Submit for Approval'}
+          {submitting ? 'Publishing…' : 'Publish Profile'}
         </button>
       </form>
     </div>

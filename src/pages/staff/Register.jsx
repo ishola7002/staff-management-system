@@ -24,7 +24,11 @@ function Register() {
 
   useEffect(() => {
     async function loadUnits() {
-      const { data } = await supabase.from('units').select('*').order('name')
+      const { data } = await supabase
+        .from('units')
+        .select('*')
+        .order('sort_order')
+        .order('name')
       setUnits(data || [])
     }
     loadUnits()
@@ -48,11 +52,17 @@ function Register() {
 
   async function handleSubmit(e) {
     e.preventDefault()
-    setLoading(true)
     setError(null)
 
+    if (!email.trim().toLowerCase().endsWith('@funato.edu.ng')) {
+      setError('Registration is limited to official FUNATO email addresses (@funato.edu.ng).')
+      return
+    }
+
+    setLoading(true)
+
     const { error: signUpError } = await supabase.auth.signUp({
-      email,
+      email: email.trim(),
       password,
       options: {
         data: {
@@ -74,8 +84,8 @@ function Register() {
     }
 
     // Auto-login after successful signup
-    const { error: signInError } = await supabase.auth.signInWithPassword({
-      email,
+    const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
       password,
     })
 
@@ -85,7 +95,35 @@ function Register() {
       return
     }
 
-    // Redirect to profile editor
+    // We now have a session, so create the staff_profiles row here.
+    // (Login.jsx only does this on a first login, which auto-login skips.)
+    const newUser = signInData.user
+
+    const { data: existingProfile } = await supabase
+      .from('staff_profiles')
+      .select('id')
+      .eq('auth_user_id', newUser.id)
+      .maybeSingle()
+
+    if (!existingProfile) {
+      const { error: profileError } = await supabase.from('staff_profiles').insert({
+        auth_user_id: newUser.id,
+        staff_type: staffType,
+        surname,
+        first_name: firstName,
+        other_names: otherNames,
+        college_id: staffType === 'teaching' ? collegeId : null,
+        department_id: staffType === 'teaching' ? departmentId : null,
+        unit_id: staffType === 'non_teaching' ? unitId : null,
+      })
+
+      if (profileError) {
+        setError(`Your account was created, but saving your details failed: ${profileError.message}`)
+        setLoading(false)
+        return
+      }
+    }
+
     navigate('/staff/profile')
     setLoading(false)
   }
@@ -197,6 +235,7 @@ function Register() {
           <input
             type="email"
             required
+            placeholder="name@funato.edu.ng"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="w-full border border-funato-brown-light rounded-md px-3 py-2"
