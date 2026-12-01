@@ -89,17 +89,23 @@ function AdminDashboard() {
           Designations
         </Link>
         <Link
-  to="/admin/staff"
-  className="bg-funato-brown text-funato-cream font-medium px-4 py-2 rounded-md hover:bg-funato-brown-dark transition"
->
-  Staff Management
-</Link>
-<Link
-  to="/admin/statistics"
-  className="bg-funato-brown text-funato-cream font-medium px-4 py-2 rounded-md hover:bg-funato-brown-dark transition"
->
-  Statistics
-</Link>
+          to="/admin/staff"
+          className="bg-funato-brown text-funato-cream font-medium px-4 py-2 rounded-md hover:bg-funato-brown-dark transition"
+        >
+          Staff Management
+        </Link>
+        <Link
+          to="/admin/statistics"
+          className="bg-funato-brown text-funato-cream font-medium px-4 py-2 rounded-md hover:bg-funato-brown-dark transition"
+        >
+          Statistics
+        </Link>
+        <Link
+          to="/admin/export"
+          className="bg-funato-brown text-funato-cream font-medium px-4 py-2 rounded-md hover:bg-funato-brown-dark transition"
+        >
+          Export Staff
+        </Link>
       </div>
     </div>
   )

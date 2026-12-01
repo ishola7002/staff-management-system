@@ -19,6 +19,7 @@ import UnitManagement from './pages/admin/UnitManagement.jsx'
 import DesignationManagement from './pages/admin/DesignationManagement.jsx'
 import StaffManagement from './pages/admin/StaffManagement.jsx'
 import StaffStatistics from './pages/admin/StaffStatistics.jsx'
+import StaffExport from './pages/admin/StaffExport.jsx'
 
 function App() {
   return (
@@ -44,6 +45,7 @@ function App() {
         <Route path="/admin/designations" element={<DesignationManagement />} />
         <Route path="/admin/staff" element={<StaffManagement />} />
         <Route path="/admin/statistics" element={<StaffStatistics />} />
+        <Route path="/admin/export" element={<StaffExport />} />
       </Route>
     </Routes>
   )
