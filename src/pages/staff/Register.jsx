@@ -8,6 +8,7 @@ function Register() {
   const navigate = useNavigate()
 
   const [staffType, setStaffType] = useState('teaching')
+  const [title, setTitle] = useState('')
   const [surname, setSurname] = useState('')
   const [firstName, setFirstName] = useState('')
   const [otherNames, setOtherNames] = useState('')
@@ -86,6 +87,7 @@ function Register() {
       password,
       options: {
         data: {
+          title,
           staff_type: staffType,
           surname,
           first_name: firstName,
@@ -128,6 +130,7 @@ function Register() {
     if (!existingProfile) {
       const { error: profileError } = await supabase.from('staff_profiles').insert({
         auth_user_id: newUser.id,
+        title,
         staff_type: staffType,
         surname,
         first_name: firstName,
@@ -178,6 +181,22 @@ function Register() {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label className="block text-sm text-funato-brown-dark mb-1">Title</label>
+          <select
+            required
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="w-full border border-funato-brown-light rounded-md px-3 py-2"
+          >
+            <option value="" disabled>Select title</option>
+            <option value="Prof.">Prof.</option>
+            <option value="PhD">PhD</option>
+            <option value="Mr.">Mr.</option>
+            <option value="Mrs.">Mrs.</option>
+          </select>
+        </div>
+
         <div>
           <label className="block text-sm text-funato-brown-dark mb-1">Surname</label>
           <input

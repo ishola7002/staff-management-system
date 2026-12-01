@@ -95,6 +95,7 @@ function ProfileEditor() {
         .from('designations')
         .select('*')
         .eq('staff_type', staffType)
+        .order('sort_order')
         .order('title')
       setDesignations(desigData || [])
     }
@@ -220,7 +221,8 @@ function ProfileEditor() {
       cvStoragePath = cvUrlData.publicUrl
     }
 
-    const fullName = [profile?.surname, profile?.first_name, profile?.other_names]
+    // Title comes first, so the public name reads "Prof. Surname First Other"
+    const fullName = [profile?.title, profile?.surname, profile?.first_name, profile?.other_names]
       .filter(Boolean)
       .join(' ')
 
@@ -286,7 +288,7 @@ function ProfileEditor() {
   }
 
   const displayName = profile
-    ? [profile.surname, profile.first_name, profile.other_names].filter(Boolean).join(' ')
+    ? [profile.title, profile.surname, profile.first_name, profile.other_names].filter(Boolean).join(' ')
     : ''
 
   return (

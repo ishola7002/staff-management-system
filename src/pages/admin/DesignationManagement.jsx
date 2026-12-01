@@ -23,7 +23,12 @@ function DesignationManagement() {
 
   async function loadDesignations() {
     setLoading(true)
-    const { data } = await supabase.from('designations').select('*').order('staff_type').order('created_at', { ascending: true })
+    const { data, error: loadError } = await supabase
+      .from('designations')
+      .select('*')
+      .order('sort_order')
+      .order('title')
+    if (loadError) setError(loadError.message)
     setDesignations(data || [])
     setLoading(false)
   }
@@ -33,23 +38,38 @@ function DesignationManagement() {
     setError(null)
     if (!newTitle.trim()) return
 
-    const { error } = await supabase
+    const { error: insertError } = await supabase
       .from('designations')
       .insert({ title: newTitle.trim(), staff_type: newStaffType })
 
-    if (error) {
-      setError(error.message)
+    if (insertError) {
+      setError(insertError.message)
     } else {
       setNewTitle('')
       loadDesignations()
     }
   }
 
-  async function handleDelete(id) {
-    if (!confirm('Delete this designation?')) return
-    const { error } = await supabase.from('designations').delete().eq('id', id)
-    if (error) {
-      setError(error.message)
+  async function handleDelete(d) {
+    if (!confirm(`Delete "${d.title}"?`)) return
+    setError(null)
+
+    // Block the delete if any profile still uses this designation,
+    // so the admin sees a clear message instead of a database error.
+    const [versionCheck, profileCheck] = await Promise.all([
+      supabase.from('profile_versions').select('id', { count: 'exact', head: true }).eq('designation_id', d.id),
+      supabase.from('staff_profiles').select('id', { count: 'exact', head: true }).eq('designation_id', d.id),
+    ])
+    const inUse = (versionCheck.count || 0) + (profileCheck.count || 0)
+
+    if (inUse > 0) {
+      setError(`"${d.title}" is used by staff profiles, so it can't be deleted. Move those staff to another designation first.`)
+      return
+    }
+
+    const { error: deleteError } = await supabase.from('designations').delete().eq('id', d.id)
+    if (deleteError) {
+      setError(deleteError.message)
     } else {
       loadDesignations()
     }
@@ -94,7 +114,7 @@ function DesignationManagement() {
         {teaching.map((d) => (
           <li key={d.id} className="flex justify-between items-center bg-white border border-funato-brown-light rounded-md px-4 py-3">
             <span className="text-funato-brown-dark font-medium">{d.title}</span>
-            <button onClick={() => handleDelete(d.id)} className="text-red-600 text-sm hover:underline">Delete</button>
+            <button onClick={() => handleDelete(d)} className="text-red-600 text-sm hover:underline">Delete</button>
           </li>
         ))}
       </ul>
@@ -104,7 +124,7 @@ function DesignationManagement() {
         {nonTeaching.map((d) => (
           <li key={d.id} className="flex justify-between items-center bg-white border border-funato-brown-light rounded-md px-4 py-3">
             <span className="text-funato-brown-dark font-medium">{d.title}</span>
-            <button onClick={() => handleDelete(d.id)} className="text-red-600 text-sm hover:underline">Delete</button>
+            <button onClick={() => handleDelete(d)} className="text-red-600 text-sm hover:underline">Delete</button>
           </li>
         ))}
       </ul>
