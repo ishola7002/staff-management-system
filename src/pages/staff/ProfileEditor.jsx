@@ -14,7 +14,9 @@ function ProfileEditor() {
   const [units, setUnits] = useState([])
   const [designations, setDesignations] = useState([])
 
-  const [collegeId, setCollegeId] = useState('')
+  // Teaching staff pick either a college or a teaching unit, stored as
+  // "college:<id>" or "unit:<id>"
+  const [placement, setPlacement] = useState('')
   const [departmentId, setDepartmentId] = useState('')
   const [unitId, setUnitId] = useState('')
   const [designationId, setDesignationId] = useState('')
@@ -36,18 +38,33 @@ function ProfileEditor() {
   const [success, setSuccess] = useState(false)
   const [publishedId, setPublishedId] = useState(null)
 
-  // Pre-fill staff type, college, unit and designation from the latest version
+  const teachingCollegeId = placement.startsWith('college:') ? placement.slice(8) : ''
+  const teachingUnitId = placement.startsWith('unit:') ? placement.slice(5) : ''
+
+  const teachingUnits = units.filter((u) => u.category === 'teaching')
+  const nonTeachingUnits = units.filter((u) => u.category !== 'teaching')
+
+  // Pre-fill staff type, placement and designation from the latest version
   useEffect(() => {
-    if (latestVersion) {
-      setStaffType(latestVersion.staff_type || profile?.staff_type || 'teaching')
-      setCollegeId(latestVersion.college_id || '')
-      setUnitId(latestVersion.unit_id || '')
-      setDesignationId(latestVersion.designation_id || '')
-    } else if (profile) {
-      setStaffType(profile.staff_type)
-      setCollegeId(profile.college_id || '')
-      setUnitId(profile.unit_id || '')
-      setDesignationId(profile.designation_id || '')
+    const source = latestVersion || profile
+    if (!source) return
+
+    const type = source.staff_type || profile?.staff_type || 'teaching'
+    setStaffType(type)
+    setDesignationId(source.designation_id || '')
+
+    if (type === 'teaching') {
+      if (source.college_id) {
+        setPlacement(`college:${source.college_id}`)
+      } else if (source.unit_id) {
+        setPlacement(`unit:${source.unit_id}`)
+      } else {
+        setPlacement('')
+      }
+      setUnitId('')
+    } else {
+      setUnitId(source.unit_id || '')
+      setPlacement('')
     }
   }, [latestVersion, profile])
 
@@ -86,23 +103,35 @@ function ProfileEditor() {
 
   useEffect(() => {
     async function loadDepartments() {
-      if (!collegeId) {
+      if (!teachingCollegeId) {
         setDepartments([])
         return
       }
       const { data } = await supabase
         .from('departments')
         .select('*')
-        .eq('college_id', collegeId)
+        .eq('college_id', teachingCollegeId)
         .order('name')
-      setDepartments(data || [])
+      const list = data || []
+      setDepartments(list)
+
+      // Only restore the saved department if it belongs to the chosen college
       const savedDeptId = latestVersion?.department_id || profile?.department_id
-      if (savedDeptId) {
+      if (savedDeptId && list.some((d) => d.id === savedDeptId)) {
         setDepartmentId(savedDeptId)
       }
     }
     loadDepartments()
-  }, [collegeId, latestVersion, profile])
+  }, [teachingCollegeId, latestVersion, profile])
+
+  function changeStaffType(type) {
+    if (type === staffType) return
+    setStaffType(type)
+    setPlacement('')
+    setDepartmentId('')
+    setUnitId('')
+    setDesignationId('')
+  }
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -121,9 +150,9 @@ function ProfileEditor() {
 
     const structure = {
       staff_type: staffType,
-      college_id: staffType === 'teaching' ? collegeId : null,
-      department_id: staffType === 'teaching' ? departmentId : null,
-      unit_id: staffType === 'non_teaching' ? unitId : null,
+      college_id: staffType === 'teaching' ? (teachingCollegeId || null) : null,
+      department_id: staffType === 'teaching' && teachingCollegeId ? (departmentId || null) : null,
+      unit_id: staffType === 'teaching' ? (teachingUnitId || null) : (unitId || null),
       designation_id: designationId,
     }
 
@@ -271,7 +300,7 @@ function ProfileEditor() {
       <div className="flex gap-3 mb-6">
         <button
           type="button"
-          onClick={() => setStaffType('teaching')}
+          onClick={() => changeStaffType('teaching')}
           className={`flex-1 py-2 rounded-md font-medium border ${
             staffType === 'teaching'
               ? 'bg-funato-brown text-funato-cream border-funato-brown'
@@ -282,7 +311,7 @@ function ProfileEditor() {
         </button>
         <button
           type="button"
-          onClick={() => setStaffType('non_teaching')}
+          onClick={() => changeStaffType('non_teaching')}
           className={`flex-1 py-2 rounded-md font-medium border ${
             staffType === 'non_teaching'
               ? 'bg-funato-brown text-funato-cream border-funato-brown'
@@ -333,30 +362,42 @@ function ProfileEditor() {
         {staffType === 'teaching' ? (
           <>
             <div>
-              <label className="block text-sm text-funato-brown-dark mb-1">College</label>
+              <label className="block text-sm text-funato-brown-dark mb-1">College / Unit</label>
               <select
                 required
-                value={collegeId}
-                onChange={(e) => { setCollegeId(e.target.value); setDepartmentId('') }}
+                value={placement}
+                onChange={(e) => { setPlacement(e.target.value); setDepartmentId('') }}
                 className="w-full border border-funato-brown-light rounded-md px-3 py-2"
               >
-                <option value="">Select a college</option>
-                {colleges.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                <option value="">Select your college or unit</option>
+                <optgroup label="Colleges">
+                  {colleges.map((c) => (
+                    <option key={c.id} value={`college:${c.id}`}>{c.name}</option>
+                  ))}
+                </optgroup>
+                {teachingUnits.length > 0 && (
+                  <optgroup label="Units">
+                    {teachingUnits.map((u) => (
+                      <option key={u.id} value={`unit:${u.id}`}>{u.name}</option>
+                    ))}
+                  </optgroup>
+                )}
               </select>
             </div>
-            <div>
-              <label className="block text-sm text-funato-brown-dark mb-1">Department</label>
-              <select
-                required
-                value={departmentId}
-                onChange={(e) => setDepartmentId(e.target.value)}
-                disabled={!collegeId}
-                className="w-full border border-funato-brown-light rounded-md px-3 py-2"
-              >
-                <option value="">Select a department</option>
-                {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-              </select>
-            </div>
+            {teachingCollegeId && (
+              <div>
+                <label className="block text-sm text-funato-brown-dark mb-1">Department</label>
+                <select
+                  required
+                  value={departmentId}
+                  onChange={(e) => setDepartmentId(e.target.value)}
+                  className="w-full border border-funato-brown-light rounded-md px-3 py-2"
+                >
+                  <option value="">Select a department</option>
+                  {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                </select>
+              </div>
+            )}
           </>
         ) : (
           <div>
@@ -368,7 +409,7 @@ function ProfileEditor() {
               className="w-full border border-funato-brown-light rounded-md px-3 py-2"
             >
               <option value="">Select a unit</option>
-              {units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+              {nonTeachingUnits.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
             </select>
           </div>
         )}

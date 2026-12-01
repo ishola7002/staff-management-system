@@ -14,7 +14,11 @@ function StaffBrowseMenu() {
 
   useEffect(() => {
     async function loadUnits() {
-      const { data } = await supabase.from('units').select('*').order('name')
+      const { data } = await supabase
+        .from('units')
+        .select('*')
+        .order('sort_order')
+        .order('name')
       setUnits(data || [])
     }
     loadUnits()
@@ -59,6 +63,9 @@ function StaffBrowseMenu() {
     setOpenCollegeId((prev) => (prev === collegeId ? null : collegeId))
     ensureDepartments(collegeId)
   }
+
+  const teachingUnits = units.filter((u) => u.category === 'teaching')
+  const nonTeachingUnits = units.filter((u) => u.category !== 'teaching')
 
   return (
     <div className="relative" ref={menuRef}>
@@ -108,6 +115,22 @@ function StaffBrowseMenu() {
                     )}
                   </div>
                 ))}
+
+                {teachingUnits.length > 0 && (
+                  <div className="border-t border-funato-brown-light">
+                    <p className="px-5 pt-2 pb-1 text-xs text-funato-brown-light">Units</p>
+                    {teachingUnits.map((u) => (
+                      <Link
+                        key={u.id}
+                        to={`/units/${u.id}`}
+                        onClick={closeAll}
+                        className="block px-5 py-2 hover:bg-white text-sm break-words"
+                      >
+                        {u.name}
+                      </Link>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -122,7 +145,7 @@ function StaffBrowseMenu() {
             </button>
             {openType === 'non_teaching' && (
               <div className="bg-funato-cream">
-                {units.map((u) => (
+                {nonTeachingUnits.map((u) => (
                   <Link
                     key={u.id}
                     to={`/units/${u.id}`}

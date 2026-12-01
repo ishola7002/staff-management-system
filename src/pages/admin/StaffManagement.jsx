@@ -56,7 +56,7 @@ function StaffManagement() {
 
     const combined = profiles.map((p) => ({
       ...p,
-      full_name: latestNames[p.id] || '(no submission yet)',
+      full_name: latestNames[p.id] || '(no profile yet)',
     }))
 
     setStaffList(combined)
@@ -67,16 +67,23 @@ function StaffManagement() {
     const newStatus = currentStatus === 'active' ? 'inactive' : 'active'
     if (!confirm(`Mark this staff member as ${newStatus}?`)) return
 
-    const { error } = await supabase
+    const { error: updateError } = await supabase
       .from('staff_profiles')
       .update({ status: newStatus })
       .eq('id', staffId)
 
-    if (error) {
-      setError(error.message)
+    if (updateError) {
+      setError(updateError.message)
     } else {
       loadStaff()
     }
+  }
+
+  function locationOf(staff) {
+    if (staff.departments?.name) {
+      return `${staff.departments.name}${staff.colleges?.name ? ', ' + staff.colleges.name : ''}`
+    }
+    return staff.units?.name || '—'
   }
 
   if (adminLoading || loading) return <p className="text-funato-brown-dark">Loading…</p>
@@ -94,18 +101,15 @@ function StaffManagement() {
           {staffList.map((staff) => (
             <div
               key={staff.id}
-              className="bg-white border border-funato-brown-light rounded-lg p-4 flex justify-between items-center"
+              className="bg-white border border-funato-brown-light rounded-lg p-4 flex justify-between items-center gap-3"
             >
-              <div>
-                <p className="text-funato-brown font-semibold">{staff.full_name}</p>
-                <p className="text-sm text-funato-brown-dark">
-                  {staff.designations?.title || '—'} ·{' '}
-                  {staff.staff_type === 'teaching'
-                    ? `${staff.departments?.name || ''}, ${staff.colleges?.name || ''}`
-                    : staff.units?.name}
+              <div className="min-w-0">
+                <p className="text-funato-brown font-semibold break-words">{staff.full_name}</p>
+                <p className="text-sm text-funato-brown-dark break-words">
+                  {staff.designations?.title || '—'} · {locationOf(staff)}
                 </p>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 flex-shrink-0">
                 <span
                   className={`text-xs font-medium px-2 py-1 rounded-full ${
                     staff.status === 'active'

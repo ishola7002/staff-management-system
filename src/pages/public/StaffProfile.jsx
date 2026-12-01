@@ -25,12 +25,22 @@ function StaffProfile() {
   }
 
   const isTeaching = profile.staff_type === 'teaching'
-  const backLink = isTeaching
-    ? `/departments/${profile.department_id}`
-    : `/units/${profile.unit_id}`
+  // Teaching staff in a college have a department; teaching staff in a unit
+  // (e.g. Library, General Studies) and all non-teaching staff have a unit.
+  const hasDepartment = isTeaching && !!profile.department_id
 
-  const backLabel = isTeaching
+  const backLink = hasDepartment
+    ? `/departments/${profile.department_id}`
+    : profile.unit_id
+      ? `/units/${profile.unit_id}`
+      : '/'
+
+  const backLabel = hasDepartment
     ? profile.departments?.name
+    : profile.units?.name || 'Home'
+
+  const locationText = hasDepartment
+    ? `${profile.departments?.name || ''}${profile.colleges?.name ? ', ' + profile.colleges.name : ''}`
     : profile.units?.name
 
   const activeLinks = linkFields.filter((f) => version[f.key])
@@ -61,21 +71,19 @@ function StaffProfile() {
           {/* RIGHT: Content */}
           <div className="flex-1 min-w-0">
             <h1 className="font-serif-display text-funato-brown text-2xl sm:text-3xl font-bold break-words">{version.full_name}</h1>
-            
+
             {profile.designations?.title && (
               <p className="text-funato-brown-dark font-medium text-base sm:text-lg mt-1">{profile.designations.title}</p>
             )}
-            
+
             <p className="text-funato-brown-dark mt-2 text-sm sm:text-base">
-              {isTeaching
-                ? `${profile.departments?.name || ''}${profile.colleges?.name ? ', ' + profile.colleges.name : ''}`
-                : profile.units?.name}
+              {locationText}
             </p>
-            
+
             {version.email && (
               <p className="text-xs sm:text-sm text-funato-brown-light mt-2 break-all">{version.email}</p>
             )}
-            
+
             {version.phone && (
               <p className="text-xs sm:text-sm text-funato-brown-light">{version.phone}</p>
             )}

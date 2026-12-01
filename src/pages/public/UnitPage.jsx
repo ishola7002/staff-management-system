@@ -11,14 +11,20 @@ function UnitPage() {
     return (
       <div>
         <p className="text-funato-brown-dark">Unit not found.</p>
-        <Link to="/units" className="text-funato-brown underline">Back to Units</Link>
+        <Link to="/" className="text-funato-brown underline">Back to Home</Link>
       </div>
     )
   }
 
+  // Teaching units (Library, GST) are listed on Home and the Teaching menu.
+  // Non-teaching units are listed on the Non-Teaching Units page.
+  const isTeachingUnit = unit.category === 'teaching'
+  const backTo = isTeachingUnit ? '/' : '/units'
+  const backLabel = isTeachingUnit ? 'Back to Home' : 'Back to Units'
+
   return (
     <div>
-      <Link to="/units" className="text-sm text-funato-brown-dark hover:underline">← Back to Units</Link>
+      <Link to={backTo} className="text-sm text-funato-brown-dark hover:underline">← {backLabel}</Link>
       <h1 className="text-funato-brown text-3xl font-bold mt-3 mb-6">{unit.name}</h1>
 
       {staffList.length === 0 ? (

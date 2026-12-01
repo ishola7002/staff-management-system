@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
+import { supabase } from '../../lib/supabaseClient.js'
 import { useColleges } from '../../hooks/useColleges.js'
 import funatoLogo from '../../assets/funato-logo.png'
 
@@ -20,8 +21,21 @@ const tabs = [
 
 function Home() {
   const { colleges } = useColleges()
+  const [teachingUnits, setTeachingUnits] = useState([])
   const [activeTab, setActiveTab] = useState('about')
   const [flippedValue, setFlippedValue] = useState(null)
+
+  useEffect(() => {
+    async function loadUnits() {
+      const { data } = await supabase
+        .from('units')
+        .select('*')
+        .order('sort_order')
+        .order('name')
+      setTeachingUnits((data || []).filter((u) => u.category === 'teaching'))
+    }
+    loadUnits()
+  }, [])
 
   return (
     <div>
@@ -93,9 +107,9 @@ function Home() {
         )}
       </section>
 
-      {/* Our Colleges */}
+      {/* Colleges & Units */}
       <section className="max-w-4xl mx-auto border-t border-funato-brown-light pt-12">
-        <h2 className="font-serif-display text-funato-brown text-2xl font-semibold mb-6">Our Colleges</h2>
+        <h2 className="font-serif-display text-funato-brown text-2xl font-semibold mb-6">Colleges &amp; Units</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {colleges.map((college) => (
             <Link
@@ -104,6 +118,16 @@ function Home() {
               className="block bg-white border border-funato-brown-light rounded-lg p-5 hover:shadow-md hover:border-funato-brown transition"
             >
               <h3 className="text-funato-brown font-semibold">{college.name}</h3>
+            </Link>
+          ))}
+          {teachingUnits.map((unit) => (
+            <Link
+              key={unit.id}
+              to={`/units/${unit.id}`}
+              className="block bg-white border border-funato-brown-light rounded-lg p-5 hover:shadow-md hover:border-funato-brown transition"
+            >
+              <h3 className="text-funato-brown font-semibold">{unit.name}</h3>
+              <p className="text-xs text-funato-brown-light mt-1">Unit</p>
             </Link>
           ))}
         </div>
