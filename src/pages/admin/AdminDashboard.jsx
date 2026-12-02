@@ -3,11 +3,43 @@ import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabaseClient.js'
 import { useIsAdmin } from '../../hooks/useIsAdmin.js'
 
+const manageLinks = [
+  { to: '/admin/staff', label: 'Staff Management', hint: 'Activate or deactivate staff' },
+  { to: '/admin/structure', label: 'Colleges & Departments', hint: 'Manage colleges, departments and HODs' },
+  { to: '/admin/units', label: 'Units', hint: 'Add teaching and non-teaching units' },
+  { to: '/admin/designations', label: 'Designations', hint: 'Job titles and their order' },
+]
+
+const reportLinks = [
+  { to: '/admin/statistics', label: 'Statistics', hint: 'Charts and counts by college and unit' },
+  { to: '/admin/export', label: 'Export Staff', hint: 'Download staff names as a CSV file' },
+]
+
+function StatCard({ value, label }) {
+  return (
+    <div className="bg-white border border-funato-brown-light rounded-lg p-4 sm:p-5">
+      <p className="text-2xl sm:text-3xl font-bold text-funato-brown">{value}</p>
+      <p className="text-xs sm:text-sm text-funato-brown-dark mt-1">{label}</p>
+    </div>
+  )
+}
+
+function LinkCard({ to, label, hint }) {
+  return (
+    <Link
+      to={to}
+      className="block bg-white border border-funato-brown-light rounded-lg p-4 hover:shadow-md hover:border-funato-brown transition"
+    >
+      <p className="text-funato-brown font-semibold">{label}</p>
+      <p className="text-sm text-funato-brown-dark mt-1">{hint}</p>
+    </Link>
+  )
+}
+
 function AdminDashboard() {
   const navigate = useNavigate()
   const { isAdmin, loading: adminLoading } = useIsAdmin()
-  const [pendingCount, setPendingCount] = useState(0)
-  const [approvedCount, setApprovedCount] = useState(0)
+  const [stats, setStats] = useState({ total: 0, teaching: 0, nonTeaching: 0, units: 0 })
 
   useEffect(() => {
     if (adminLoading) return
@@ -16,21 +48,30 @@ function AdminDashboard() {
       return
     }
 
-    async function loadCounts() {
-      const { count: pending } = await supabase
-        .from('profile_versions')
-        .select('*', { count: 'exact', head: true })
-        .eq('status', 'pending')
+    async function loadStats() {
+      const [total, teaching, nonTeaching, units] = await Promise.all([
+        supabase.from('staff_profiles').select('id', { count: 'exact', head: true }).eq('status', 'active'),
+        supabase
+          .from('staff_profiles')
+          .select('id', { count: 'exact', head: true })
+          .eq('status', 'active')
+          .eq('staff_type', 'teaching'),
+        supabase
+          .from('staff_profiles')
+          .select('id', { count: 'exact', head: true })
+          .eq('status', 'active')
+          .eq('staff_type', 'non_teaching'),
+        supabase.from('units').select('id', { count: 'exact', head: true }),
+      ])
 
-      const { count: approved } = await supabase
-        .from('profile_versions')
-        .select('*', { count: 'exact', head: true })
-        .eq('status', 'approved')
-
-      setPendingCount(pending || 0)
-      setApprovedCount(approved || 0)
+      setStats({
+        total: total.count || 0,
+        teaching: teaching.count || 0,
+        nonTeaching: nonTeaching.count || 0,
+        units: units.count || 0,
+      })
     }
-    loadCounts()
+    loadStats()
   }, [isAdmin, adminLoading, navigate])
 
   async function handleLogout() {
@@ -43,69 +84,34 @@ function AdminDashboard() {
   return (
     <div className="max-w-3xl mx-auto">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-funato-brown text-2xl font-bold">Admin Dashboard</h1>
-        <button
-          onClick={handleLogout}
-          className="text-sm text-funato-brown-dark underline"
-        >
+        <div>
+          <h1 className="text-funato-brown text-2xl font-bold">Admin Dashboard</h1>
+          <p className="text-sm text-funato-brown-dark">Manage the staff directory</p>
+        </div>
+        <button onClick={handleLogout} className="text-sm text-funato-brown-dark underline">
           Log Out
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 mb-8">
-        <div className="bg-white border border-funato-brown-light rounded-lg p-5">
-          <p className="text-3xl font-bold text-funato-brown">{pendingCount}</p>
-          <p className="text-sm text-funato-brown-dark">Pending Review</p>
-        </div>
-        <div className="bg-white border border-funato-brown-light rounded-lg p-5">
-          <p className="text-3xl font-bold text-funato-brown">{approvedCount}</p>
-          <p className="text-sm text-funato-brown-dark">Approved Profiles</p>
-        </div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-10">
+        <StatCard value={stats.total} label="Active staff" />
+        <StatCard value={stats.teaching} label="Teaching" />
+        <StatCard value={stats.nonTeaching} label="Non-teaching" />
+        <StatCard value={stats.units} label="Units" />
       </div>
 
-      <div className="flex flex-wrap gap-3">
-        <Link
-          to="/admin/review"
-          className="bg-funato-brown text-funato-cream font-medium px-4 py-2 rounded-md hover:bg-funato-brown-dark transition"
-        >
-          Review Queue
-        </Link>
-        <Link
-          to="/admin/structure"
-          className="bg-funato-brown text-funato-cream font-medium px-4 py-2 rounded-md hover:bg-funato-brown-dark transition"
-        >
-          Colleges & Departments
-        </Link>
-        <Link
-          to="/admin/units"
-          className="bg-funato-brown text-funato-cream font-medium px-4 py-2 rounded-md hover:bg-funato-brown-dark transition"
-        >
-          Units
-        </Link>
-        <Link
-          to="/admin/designations"
-          className="bg-funato-brown text-funato-cream font-medium px-4 py-2 rounded-md hover:bg-funato-brown-dark transition"
-        >
-          Designations
-        </Link>
-        <Link
-          to="/admin/staff"
-          className="bg-funato-brown text-funato-cream font-medium px-4 py-2 rounded-md hover:bg-funato-brown-dark transition"
-        >
-          Staff Management
-        </Link>
-        <Link
-          to="/admin/statistics"
-          className="bg-funato-brown text-funato-cream font-medium px-4 py-2 rounded-md hover:bg-funato-brown-dark transition"
-        >
-          Statistics
-        </Link>
-        <Link
-          to="/admin/export"
-          className="bg-funato-brown text-funato-cream font-medium px-4 py-2 rounded-md hover:bg-funato-brown-dark transition"
-        >
-          Export Staff
-        </Link>
+      <h2 className="font-serif-display text-funato-brown text-xl font-semibold mb-3">Manage</h2>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-10">
+        {manageLinks.map((link) => (
+          <LinkCard key={link.to} {...link} />
+        ))}
+      </div>
+
+      <h2 className="font-serif-display text-funato-brown text-xl font-semibold mb-3">Reports</h2>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {reportLinks.map((link) => (
+          <LinkCard key={link.to} {...link} />
+        ))}
       </div>
     </div>
   )
